@@ -1,0 +1,807 @@
+{
+  "datasets": [
+    {
+      "name": "c201e2d2",
+      "displayName": "campaign_overview",
+      "queryLines": [
+        "SELECT\r\n",
+        "    COUNT(*) AS total_records,\r\n",
+        "    SUM(label) AS total_subscriptions,\r\n",
+        "    COUNT(*) - SUM(label) AS non_subscriptions,\r\n",
+        "    ROUND(100.0 * AVG(label), 2)\r\n",
+        "        AS subscription_rate_pct\r\n",
+        "FROM bank_marketing_ml.silver.campaign_clean;\r\n"
+      ]
+    },
+    {
+      "name": "2520f255",
+      "displayName": "job_performance",
+      "queryLines": [
+        "SELECT\r\n",
+        "    category AS job,\r\n",
+        "    total_records,\r\n",
+        "    subscribed_records,\r\n",
+        "    subscription_rate_pct\r\n",
+        "FROM bank_marketing_ml.gold.segment_subscription_summary\r\n",
+        "WHERE segment = 'job'\r\n",
+        "ORDER BY subscription_rate_pct DESC;\r\n"
+      ]
+    },
+    {
+      "name": "b3433f87",
+      "displayName": "age_performance",
+      "queryLines": [
+        "SELECT\r\n",
+        "    age_group,\r\n",
+        "    total_records,\r\n",
+        "    subscribed_records,\r\n",
+        "    subscription_rate_pct\r\n",
+        "FROM bank_marketing_ml.gold.age_group_summary\r\n",
+        "ORDER BY age_group;\r\n"
+      ]
+    },
+    {
+      "name": "ee87d07b",
+      "displayName": "model_prediction_kpis",
+      "queryLines": [
+        "WITH latest_run AS (\r\n",
+        "    SELECT job_run_id\r\n",
+        "    FROM bank_marketing_ml.gold.job_scoring_audit\r\n",
+        "    WHERE status = 'PASSED'\r\n",
+        "    ORDER BY checked_at DESC\r\n",
+        "    LIMIT 1\r\n",
+        ")\r\n",
+        "SELECT\r\n",
+        "    COUNT(*) AS scored_records,\r\n",
+        "    SUM(\r\n",
+        "        CASE WHEN p.top_10pct_priority THEN 1 ELSE 0 END\r\n",
+        "    ) AS priority_records,\r\n",
+        "    ROUND(\r\n",
+        "        100.0 * AVG(p.subscription_probability), 2\r\n",
+        "    ) AS avg_predicted_probability_pct,\r\n",
+        "    ROUND(\r\n",
+        "        100.0 * AVG(\r\n",
+        "            CASE WHEN p.top_10pct_priority\r\n",
+        "                 THEN CAST(l.label AS DOUBLE)\r\n",
+        "            END\r\n",
+        "        ), 2\r\n",
+        "    ) AS historical_top10_precision_pct\r\n",
+        "FROM bank_marketing_ml.gold.campaign_job_predictions p\r\n",
+        "JOIN latest_run r\r\n",
+        "    ON p.job_run_id = r.job_run_id\r\n",
+        "JOIN bank_marketing_ml.gold.campaign_labels l\r\n",
+        "    ON p.record_id = l.record_id;\r\n"
+      ]
+    },
+    {
+      "name": "bf16bdb2",
+      "displayName": "model_monitoring",
+      "queryLines": [
+        "WITH latest_run AS (\r\n",
+        "    SELECT monitor_run_id\r\n",
+        "    FROM bank_marketing_ml.gold.model_monitoring_results\r\n",
+        "    GROUP BY monitor_run_id\r\n",
+        "    ORDER BY MAX(checked_at) DESC\r\n",
+        "    LIMIT 1\r\n",
+        ")\r\n",
+        "SELECT\r\n",
+        "    m.metric,\r\n",
+        "    m.metric_value,\r\n",
+        "    m.alert_threshold,\r\n",
+        "    m.status,\r\n",
+        "    m.checked_at\r\n",
+        "FROM bank_marketing_ml.gold.model_monitoring_results m\r\n",
+        "JOIN latest_run r\r\n",
+        "    ON m.monitor_run_id = r.monitor_run_id\r\n",
+        "ORDER BY m.metric;\r\n"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "0a6a8dce",
+      "displayName": "Marketing Campaign Analytics",
+      "layout": [
+        {
+          "widget": {
+            "name": "80a8ed89",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "2520f255",
+                  "fields": [
+                    {
+                      "name": "subscription_rate_pct",
+                      "expression": "`subscription_rate_pct`"
+                    },
+                    {
+                      "name": "job",
+                      "expression": "`job`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": false,
+                "title": {
+                  "value": "Subscription Rate by Job",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "subscription_rate_pct",
+                  "displayName": "Subscription Rate (%)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "job",
+                  "displayName": "Job",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "age_group_subscription",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "b3433f87",
+                  "fields": [
+                    {
+                      "name": "age_group",
+                      "expression": "`age_group`"
+                    },
+                    {
+                      "name": "sum(subscription_rate_pct)",
+                      "expression": "SUM(`subscription_rate_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "fields": [],
+                  "value": "Subscription Rate by Age Group"
+                }
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "age_group",
+                  "displayName": "Age Group",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "sum(subscription_rate_pct)",
+                  "displayName": "Subscription Rate (%)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 4,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "job_filter",
+            "queries": [
+              {
+                "name": "dashboards/01f1ea1bf03b10fb9879a0c3fc0b3060/datasets/01f1ea1cd4b716ac9cb838676fb3de7f_job",
+                "query": {
+                  "datasetName": "2520f255",
+                  "fields": [
+                    {
+                      "name": "job",
+                      "expression": "`job`"
+                    },
+                    {
+                      "name": "job_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": "Filter by Job"
+              },
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "job",
+                    "queryName": "dashboards/01f1ea1bf03b10fb9879a0c3fc0b3060/datasets/01f1ea1cd4b716ac9cb838676fb3de7f_job"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_total_records",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "c201e2d2",
+                  "fields": [
+                    {
+                      "name": "sum(total_records)",
+                      "expression": "SUM(`total_records`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Total Campaign Records"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(total_records)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 0,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_subscriptions",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "c201e2d2",
+                  "fields": [
+                    {
+                      "name": "sum(total_subscriptions)",
+                      "expression": "SUM(`total_subscriptions`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Total Subscriptions"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(total_subscriptions)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_subscription_rate",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "c201e2d2",
+                  "fields": [
+                    {
+                      "name": "sum(subscription_rate_pct)",
+                      "expression": "SUM(`subscription_rate_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Historical Subscription Rate (%)"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(subscription_rate_pct)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 0,
+            "width": 3,
+            "height": 4
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "cc83cdc2",
+      "displayName": "ML Predictions & Monitoring",
+      "layout": [
+        {
+          "widget": {
+            "name": "594d38ba",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "bf16bdb2",
+                  "fields": [
+                    {
+                      "name": "metric",
+                      "expression": "`metric`"
+                    },
+                    {
+                      "name": "avg(metric_value)",
+                      "expression": "AVG(`metric_value`)"
+                    },
+                    {
+                      "name": "avg(alert_threshold)",
+                      "expression": "AVG(`alert_threshold`)"
+                    }
+                  ],
+                  "filters": [
+                    {
+                      "expression": "`metric` IN ('age_psi','balance_psi','job_tvd','housing_tvd')"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showDescription": true,
+                "showTitle": true,
+                "title": {
+                  "value": "Drift Metrics: Observed vs Alert Threshold",
+                  "fields": []
+                },
+                "description": {
+                  "value": "Population Stability Index (PSI) and Total Variation Distance (TVD) observed values vs alert thresholds from the latest monitoring run. Lower is better.",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "mark": {
+                "layout": "group"
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "metric",
+                  "displayName": "Monitoring Rule",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fields": [
+                    {
+                      "fieldName": "avg(metric_value)",
+                      "displayName": "Observed Value"
+                    },
+                    {
+                      "fieldName": "avg(alert_threshold)",
+                      "displayName": "Alert Threshold"
+                    }
+                  ],
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_records_scored",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ee87d07b",
+                  "fields": [
+                    {
+                      "name": "sum(scored_records)",
+                      "expression": "SUM(`scored_records`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Records Scored (Latest Run)"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(scored_records)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 4,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_priority_records",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ee87d07b",
+                  "fields": [
+                    {
+                      "name": "sum(priority_records)",
+                      "expression": "SUM(`priority_records`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Priority Records (Top 10%)"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(priority_records)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 0,
+            "width": 4,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_avg_probability",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ee87d07b",
+                  "fields": [
+                    {
+                      "name": "sum(avg_predicted_probability_pct)",
+                      "expression": "SUM(`avg_predicted_probability_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Avg Predicted Subscription Probability (%)"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(avg_predicted_probability_pct)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 0,
+            "width": 4,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "monitoring_rule_status",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "bf16bdb2",
+                  "fields": [
+                    {
+                      "name": "metric",
+                      "expression": "`metric`"
+                    },
+                    {
+                      "name": "status",
+                      "expression": "`status`"
+                    },
+                    {
+                      "name": "metric_value",
+                      "expression": "`metric_value`"
+                    },
+                    {
+                      "name": "alert_threshold",
+                      "expression": "`alert_threshold`"
+                    },
+                    {
+                      "name": "checked_at",
+                      "expression": "`checked_at`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Monitoring Rule Status (Latest Run)"
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "metric",
+                    "displayName": "Monitoring Rule"
+                  },
+                  {
+                    "fieldName": "status",
+                    "displayName": "Status"
+                  },
+                  {
+                    "fieldName": "metric_value",
+                    "displayName": "Observed Value (PSI / TVD)"
+                  },
+                  {
+                    "fieldName": "alert_threshold",
+                    "displayName": "Alert Threshold (PSI / TVD)"
+                  },
+                  {
+                    "fieldName": "checked_at",
+                    "displayName": "Checked At"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 4,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_duplicate_records",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "bf16bdb2",
+                  "fields": [
+                    {
+                      "name": "avg(metric_value)",
+                      "expression": "AVG(`metric_value`)"
+                    }
+                  ],
+                  "filters": [
+                    {
+                      "expression": "`metric` IN ('duplicate_records')"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Duplicate Records (Latest Run)"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(metric_value)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 6,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_invalid_records",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "bf16bdb2",
+                  "fields": [
+                    {
+                      "name": "avg(metric_value)",
+                      "expression": "AVG(`metric_value`)"
+                    }
+                  ],
+                  "filters": [
+                    {
+                      "expression": "`metric` IN ('invalid_probabilities')"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Invalid Predictions (Latest Run)"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(metric_value)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 10,
+            "width": 6,
+            "height": 4
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED"
+    },
+    "applyModeEnabled": false
+  }
+}
