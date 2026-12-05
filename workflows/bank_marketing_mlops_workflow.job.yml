@@ -1,0 +1,48 @@
+resources:
+  jobs:
+    bank_marketing_mlops_workflow:
+      name: bank_marketing_mlops_workflow
+      tasks:
+        - task_key: refresh_lakeflow
+          pipeline_task:
+            pipeline_id: 602f932c-7a01-4760-9df3-c24cd021db72
+        - task_key: validate_silver
+          depends_on:
+            - task_key: refresh_lakeflow
+          notebook_task:
+            notebook_path: /Workspace/Bank-Marketing-ML/09_workflows/09_validate_silver
+            source: WORKSPACE
+        - task_key: refresh_features
+          depends_on:
+            - task_key: validate_silver
+          notebook_task:
+            notebook_path: /Workspace/Bank-Marketing-ML/09_workflows/09_refresh_features
+            source: WORKSPACE
+        - task_key: batch_scoring
+          depends_on:
+            - task_key: refresh_features
+          notebook_task:
+            notebook_path: /Workspace/Bank-Marketing-ML/09_workflows/09_job_batch_scoring
+            base_parameters:
+              job_run_id: "{{job.run_id}}"
+            source: WORKSPACE
+        - task_key: validate_predictions
+          depends_on:
+            - task_key: batch_scoring
+          notebook_task:
+            notebook_path: /Workspace/Bank-Marketing-ML/09_workflows/09_validate_predictions
+            base_parameters:
+              job_run_id: "{{job.run_id}}"
+            source: WORKSPACE
+        - task_key: monitor_model
+          depends_on:
+            - task_key: validate_predictions
+          notebook_task:
+            notebook_path: /Workspace/Bank-Marketing-ML/08_monitoring/08_model_monitoring
+            base_parameters:
+              job_run_id: "{{job.run_id}}"
+            source: WORKSPACE
+      queue:
+        enabled: true
+      performance_target: PERFORMANCE_OPTIMIZED
+      parent_path: /Workspace/Users/adadhich@hawk.iit.edu

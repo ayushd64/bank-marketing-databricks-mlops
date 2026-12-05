@@ -1,0 +1,15 @@
+resources:
+  pipelines:
+    pipeline_bank_marketing_lakeflow:
+      name: bank_marketing_lakeflow
+      libraries:
+        - glob:
+            include: /Workspace/Users/adadhich@hawk.iit.edu/bank_marketing_lakeflow/transformations/**
+      schema: pipeline_demo
+      continuous: false
+      development: false
+      photon: true
+      channel: CURRENT
+      catalog: bank_marketing_ml
+      serverless: true
+      root_path: /Workspace/Users/adadhich@hawk.iit.edu/bank_marketing_lakeflow
