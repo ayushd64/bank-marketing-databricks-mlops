@@ -221,3 +221,25 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+
+# Local ML experiment artifacts
+mlruns/
+mlartifacts/
+*.pkl
+*.joblib
+
+# Data and generated files
+*.csv
+*.parquet
+*.delta
+
+# Credentials
+*.pem
+*.key
+*.token
+
+# Notebook and temporary artifacts
+.ipynb_checkpoints/
+*.log
+
